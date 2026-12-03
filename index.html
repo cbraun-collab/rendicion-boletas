@@ -287,6 +287,12 @@ input, select, textarea { font-family: var(--font); }
 table th { background:var(--durazno) !important; color:var(--navy) !important; }
 input:focus, select:focus, textarea:focus { border-color:var(--accent) !important; box-shadow:0 0 0 2px var(--durazno-2) !important; outline:none; }
 @media (min-width:900px) { .screen, .migas { max-width:760px; } }
+/* Portada y encabezado como EPP/Inventario (3-dic-2026): tarjeta blanca, logo y código ISO */
+body { background:var(--bg); }
+.intro-hero { background:#fff; color:var(--navy); border-top:4px solid var(--accent); box-shadow:0 1px 3px rgba(0,0,0,.08); }
+.intro-hero p { color:var(--muted); opacity:1; }
+.intro-hero .hero-logo { height:56px; width:auto; margin-bottom:10px; }
+.header-title .codigo-iso { font-weight:600; }
 </style>
 </head>
 <body>
@@ -296,8 +302,8 @@ input:focus, select:focus, textarea:focus { border-color:var(--accent) !importan
     <img src="logo.png" alt="SENERCOM" class="logo-app" style="height:36px;width:auto;filter:none;">
   </div>
   <div class="header-title">
-    <h1>SENER<b>COM</b> · Rendiciones</h1>
-    <p id="headerSub">SENERCOM</p>
+    <h1>Rendición de Boletas</h1>
+    <p><span class="codigo-iso">PWA-ADM-001 REV 0</span> · <span id="headerSub">SENERCOM Limitada</span></p>
   </div>
   <div class="header-step" id="headerStep" style="display:none">Paso <span id="stepNum">1</span>/3</div>
 </div>
@@ -309,7 +315,7 @@ input:focus, select:focus, textarea:focus { border-color:var(--accent) !importan
 <!-- PANTALLA LOGIN -->
 <div class="screen active" id="screenLogin">
   <div class="intro-hero">
-    <div class="big-icon">🧾</div>
+    <img src="logo.png" alt="SENERCOM" class="hero-logo">
     <h2>Rendición de Boletas</h2>
     <p>Sistema interno SENERCOM — acceso restringido a usuarios autorizados.</p>
   </div>
@@ -1109,7 +1115,7 @@ function nuevaRendicion() {
   estado.lote = []; estado.centroCosto = ''; estado.categoriaGasto = '';
   estado.fotoActual = null; estado.datosIAActual = null;
   document.getElementById('headerStep').style.display = 'none';
-  document.getElementById('headerSub').textContent = 'SENERCOM';
+  document.getElementById('headerSub').textContent = 'SENERCOM Limitada';
   document.getElementById('progressFill').style.width = '0%';
   irA('screenLote', 33);
   document.getElementById('headerStep').style.display = 'flex';
