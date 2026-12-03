@@ -628,32 +628,33 @@ function setIAStatus(tipo, msg) {
 }
 
 // ════════════════════════════════════════════════════════════
-// JSONP — evita CORS con Apps Script
+// LLAMADA AL BACKEND (Apps Script)
+// Se usa fetch SIN cookies (credentials:'omit'). Con JSONP el navegador mandaba las
+// cookies de Google y, si la persona tenía su cuenta abierta, Google redirigía la
+// llamada y fallaba («JSONP error»). Sin cookies el backend responde siempre; el acceso
+// lo controla el token de la sesión, que viaja como parámetro.
+// (Se conserva el nombre jsonpCall para no tocar el resto del código.)
 // ════════════════════════════════════════════════════════════
-function jsonpCall(url) {
-  return new Promise((resolve, reject) => {
-    const cbName = 'jsonp_' + Date.now() + '_' + Math.random().toString(36).slice(2);
-    const timeout = setTimeout(() => {
-      delete window[cbName];
-      script.remove();
-      reject(new Error('JSONP timeout'));
-    }, 60000);
-    window[cbName] = (data) => {
-      clearTimeout(timeout);
-      delete window[cbName];
-      script.remove();
-      // El backend responde 'ACCESO: …' si la sesión expiró o la cuenta no tiene acceso
-      if (data && typeof data.error === 'string' && data.error.indexOf('ACCESO:') === 0) {
-        toast('🔒 ' + data.error.replace('ACCESO:', '').trim(), 'error', 6000);
-        cerrarSesion();
-      }
-      resolve(data);
-    };
-    const script = document.createElement('script');
-    script.src = url + (driveToken ? '&token=' + encodeURIComponent(driveToken) : '') + '&callback=' + cbName;
-    script.onerror = () => { clearTimeout(timeout); reject(new Error('JSONP error')); };
-    document.head.appendChild(script);
-  });
+async function jsonpCall(url) {
+  const ctrl = new AbortController();
+  const timeout = setTimeout(() => ctrl.abort(), 60000);
+  let data;
+  try {
+    const res = await fetch(url + (driveToken ? '&token=' + encodeURIComponent(driveToken) : ''),
+      { method: 'GET', credentials: 'omit', redirect: 'follow', signal: ctrl.signal });
+    if (!res.ok) throw new Error('El servidor respondió ' + res.status);
+    data = await res.json();
+  } catch (err) {
+    throw new Error(err && err.name === 'AbortError' ? 'Tiempo de espera agotado' : ('No se pudo conectar con el servidor: ' + (err && err.message ? err.message : err)));
+  } finally {
+    clearTimeout(timeout);
+  }
+  // El backend responde 'ACCESO: …' si la sesión expiró o la cuenta no tiene acceso
+  if (data && typeof data.error === 'string' && data.error.indexOf('ACCESO:') === 0) {
+    toast('🔒 ' + data.error.replace('ACCESO:', '').trim(), 'error', 6000);
+    cerrarSesion();
+  }
+  return data;
 }
 
 // ════════════════════════════════════════════════════════════
