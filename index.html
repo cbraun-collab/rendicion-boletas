@@ -957,9 +957,13 @@ function poblarFormulario(datos) {
 function mostrarDudas(dudas) {
   const cont = document.getElementById('iaPreguntas');
   let html = `<div class="dudas-box"><div class="duda-title">⚠️ La IA necesita confirmar</div>`;
+  // La IA puede devolver cada duda como texto simple o como {pregunta, campo}
+  const escH = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   dudas.forEach((d, i) => {
-    html += `<div class="duda-item"><p>${d.pregunta}</p>`;
-    html += `<input type="text" id="duda_${i}" data-campo="${d.campo}" placeholder="Ingresa el dato…">`;
+    const pregunta = typeof d === 'string' ? d : (d && d.pregunta) || '';
+    const campo    = typeof d === 'string' ? 'nota_' + i : (d && d.campo) || 'nota_' + i;
+    html += `<div class="duda-item"><p>${escH(pregunta)}</p>`;
+    html += `<input type="text" id="duda_${i}" data-campo="${escH(campo)}" placeholder="Respuesta o comentario (opcional)…">`;
     html += `</div>`;
   });
   html += `</div>`;
@@ -986,7 +990,7 @@ function agregarBoleta() {
   if (estado.datosIAActual?.dudas) {
     estado.datosIAActual.dudas.forEach((d, i) => {
       const el = document.getElementById(`duda_${i}`);
-      if (el) respuestasDudas[d.campo] = el.value;
+      if (el) respuestasDudas[el.dataset.campo] = el.value;
     });
   }
 
@@ -1095,7 +1099,7 @@ function mostrarResumen() {
 async function enviarLote() {
   if (estado.lote.length === 0) { toast('No hay documentos en el lote', 'error'); return; }
   loading(true, 'Enviando lote…');
-  const ids = []; let errores = 0;
+  const ids = []; let errores = 0; const motivos = [];
 
   for (let i = 0; i < estado.lote.length; i++) {
     const b = estado.lote[i];
@@ -1121,8 +1125,8 @@ async function enviarLote() {
         driveFileId:      b.foto?.driveFileId || ''
       });
       const data = await jsonpCall(BACKEND_URL + '?' + params.toString());
-      if (data.ok) ids.push(data.id); else errores++;
-    } catch(e) { errores++; console.error(e); }
+      if (data.ok) ids.push(data.id); else { errores++; motivos.push(data.error || 'error desconocido'); }
+    } catch(e) { errores++; motivos.push(e.message); console.error(e); }
   }
 
   loading(false);
@@ -1133,8 +1137,8 @@ async function enviarLote() {
       ids.map(id => `<span class="badge badge-navy" style="margin:2px;">${id}</span>`).join('');
     irA('screenExito', 100);
   } else {
-    toast(`Se enviaron ${ids.length} docs. ${errores} fallaron.`,
-      errores === estado.lote.length ? 'error' : 'warning', 5000);
+    toast(`Se enviaron ${ids.length} docs. ${errores} fallaron: ${[...new Set(motivos)].join(' / ')}`,
+      errores === estado.lote.length ? 'error' : 'warning', 9000);
   }
 }
 
