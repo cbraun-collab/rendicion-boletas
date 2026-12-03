@@ -607,10 +607,15 @@ function jsonpCall(url) {
       clearTimeout(timeout);
       delete window[cbName];
       script.remove();
+      // El backend responde 'ACCESO: …' si la sesión expiró o la cuenta no tiene acceso
+      if (data && typeof data.error === 'string' && data.error.indexOf('ACCESO:') === 0) {
+        toast('🔒 ' + data.error.replace('ACCESO:', '').trim(), 'error', 6000);
+        cerrarSesion();
+      }
       resolve(data);
     };
     const script = document.createElement('script');
-    script.src = url + '&callback=' + cbName;
+    script.src = url + (driveToken ? '&token=' + encodeURIComponent(driveToken) : '') + '&callback=' + cbName;
     script.onerror = () => { clearTimeout(timeout); reject(new Error('JSONP error')); };
     document.head.appendChild(script);
   });
@@ -635,14 +640,11 @@ function initGIS() {
         const info = await r.json();
         usuarioGoogle = { email: info.email, nombre: info.name, foto: info.picture };
 
-        const AUTORIZADOS = [
-          'cbraun@senercom.cl','carlos.braun@gmail.com','cmenendez@senercom.cl',
-          'psalas@senercom.cl','maro@senercom.cl','ogallo@senercom.cl',
-          'craddatz@senercom.cl','lmiranda@senercom.cl'
-        ];
-        if (!AUTORIZADOS.includes(info.email.toLowerCase())) {
-          toast('⛔ Tu cuenta no tiene acceso a esta aplicación.', 'error', 6000);
-          driveToken = null; usuarioGoogle = null; return;
+        // La lista de cuentas autorizadas vive en el backend (propiedad CORREOS_PERMITIDOS)
+        const acceso = await jsonpCall(BACKEND_URL + '?accion=verificarAcceso');
+        if (!acceso || !acceso.autorizado) {
+          toast('⛔ ' + ((acceso && acceso.motivo) || 'Tu cuenta no tiene acceso a esta aplicación.'), 'error', 6000);
+          cerrarSesion(); return;
         }
 
         document.getElementById('nombreUsuario').textContent = info.name;

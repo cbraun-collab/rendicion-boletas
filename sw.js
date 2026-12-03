@@ -1,4 +1,4 @@
-const CACHE = 'rendicion-boletas-v1';
+const CACHE = 'rendicion-boletas-v2';
 const STATIC = [
   '/rendicion-boletas/',
   '/rendicion-boletas/index.html',
@@ -22,6 +22,8 @@ self.addEventListener('activate', e => {
 // Network-first
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
+  // Solo archivos propios: las llamadas al backend y a Google no se guardan en caché
+  if (new URL(e.request.url).origin !== self.location.origin) return;
   e.respondWith(
     fetch(e.request)
       .then(resp => {
