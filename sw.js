@@ -1,4 +1,4 @@
-const CACHE = 'rendicion-boletas-v7';
+const CACHE = 'rendicion-boletas-v8';
 const STATIC = [
   '/rendicion-boletas/',
   '/rendicion-boletas/index.html',

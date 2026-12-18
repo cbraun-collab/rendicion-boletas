@@ -293,6 +293,9 @@ body { background:var(--bg); }
 .intro-hero p { color:var(--muted); opacity:1; }
 .intro-hero .hero-logo { height:56px; width:auto; margin-bottom:10px; }
 .header-title .codigo-iso { font-weight:600; }
+.aviso-revision { background:#FDE3D8; color:#003B49; font-size:13px; line-height:1.55; }
+.error-pantalla { background:#FEE2E2; color:#991B1B; border-radius:10px; padding:12px 14px; font-size:13px; line-height:1.5; margin:12px 0; white-space:pre-line; }
+.marca-pruebas { background:#CF4520; color:#fff; font-weight:700; font-size:11px; padding:2px 8px; border-radius:10px; margin-left:6px; }
 
   /* ===== Nota de protección de datos personales (Ley 19.628 / 21.719; 03-12-2026) ===== */
   .pie-lpdp{background:#fff;color:#6B7280;border-top:1px solid #E5E7EB;font-size:10.5px;text-align:center;padding:10px 16px 14px;line-height:1.5;}
@@ -314,7 +317,7 @@ body { background:var(--bg); }
   </div>
   <div class="header-title">
     <h1>Rendición de Boletas</h1>
-    <p><span class="codigo-iso">PWA-ADM-001 REV 0 · 03-12-2026</span> · <span id="headerSub">SENERCOM Limitada</span></p>
+    <p><span class="codigo-iso">PWA-ADM-001 REV 1 · 18-12-2026</span> · <span id="headerSub">SENERCOM Limitada</span></p>
   </div>
   <div class="header-step" id="headerStep" style="display:none">Paso <span id="stepNum">1</span>/3</div>
 </div>
@@ -330,15 +333,32 @@ body { background:var(--bg); }
     <h2>Rendición de Boletas</h2>
     <p>Sistema interno SENERCOM — acceso restringido a usuarios autorizados.</p>
   </div>
-  <div class="card" style="text-align:center; padding:28px 20px;">
-    <div style="font-size:48px; margin-bottom:16px;">🔐</div>
-    <p style="font-size:15px; color:var(--text); margin-bottom:20px; line-height:1.5;">
-      Inicia sesión con tu cuenta Google corporativa para continuar.
-    </p>
-    <button class="btn btn-primary" onclick="loginGoogle()" id="btnLogin">
-      <span>Iniciar sesión con Google</span>
-    </button>
-    <p class="text-muted mt-12" style="font-size:12px;">Solo cuentas autorizadas por SENERCOM tienen acceso.</p>
+  <div class="card" style="padding:24px 20px;">
+    <div style="font-size:40px; margin-bottom:10px; text-align:center;">🔐</div>
+    <div id="pasoId">
+      <div class="field">
+        <label>Tu RUT</label>
+        <input type="text" id="inputId" placeholder="Ej: 12345678-5" autocomplete="username" autocapitalize="off"
+               onkeydown="if(event.key==='Enter')pedirCodigo()">
+      </div>
+      <p class="text-muted" style="font-size:12px; margin:-4px 0 14px;">Personal de oficina: puedes escribir tu correo @senercom.cl.</p>
+      <button class="btn btn-primary" onclick="pedirCodigo()" id="btnCodigo">Enviarme un código</button>
+    </div>
+    <div id="pasoCodigo" style="display:none">
+      <p style="font-size:14px; margin-bottom:12px; line-height:1.5;">Te enviamos un código de 6 dígitos a <strong id="destinoCodigo"></strong>. Vence en <span id="minCodigo">10</span> minutos. Revisa también la carpeta de spam.</p>
+      <div class="field">
+        <label>Código</label>
+        <input type="text" id="inputCodigo" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="one-time-code"
+               style="font-size:22px; letter-spacing:6px; text-align:center;" onkeydown="if(event.key==='Enter')entrarConCodigo()">
+      </div>
+      <button class="btn btn-primary" onclick="entrarConCodigo()" id="btnEntrar">Entrar</button>
+      <div class="btn-row mt-12">
+        <button class="btn btn-outline btn-sm" onclick="volverAId()">← Cambiar RUT</button>
+        <button class="btn btn-outline btn-sm" onclick="pedirCodigo()" id="btnReenviar">Enviar otro código</button>
+      </div>
+    </div>
+    <div id="errorLogin" class="error-pantalla" style="display:none"></div>
+    <p class="text-muted mt-12" style="font-size:12px; text-align:center;">Pueden entrar los trabajadores vigentes de Senercom. El código llega al correo registrado en la empresa.</p>
   </div>
 </div>
 
@@ -350,13 +370,16 @@ body { background:var(--bg); }
     <p>Agrupa tus documentos por obra o categoría, fotografíalos y la IA extrae los datos automáticamente.</p>
   </div>
   <div class="card" style="display:flex; align-items:center; gap:12px; padding:14px 16px;" id="cardUsuario">
-    <img id="fotoUsuario" src="" style="width:40px;height:40px;border-radius:50%;display:none;" alt="foto">
     <div>
       <div style="font-weight:700; font-size:15px;" id="nombreUsuario">—</div>
       <div style="font-size:12px; color:var(--muted);" id="emailUsuario">—</div>
     </div>
-    <button class="btn btn-outline btn-sm" style="margin-left:auto;" onclick="cerrarSesion()">Salir</button>
+    <button class="btn btn-outline btn-sm" style="margin-left:auto;" onclick="salir()" id="btnSalir">Salir</button>
   </div>
+  <div class="card aviso-revision">
+    <strong>Importante:</strong> subir una boleta <strong>no la aprueba</strong>. Entra al proceso de revisión de Administración y se paga solo si se valida con su respaldo. Guarda los documentos originales.
+  </div>
+  <div class="card" id="cardUso" style="display:none; font-size:13px; line-height:1.6;"></div>
   <div class="card">
     <div class="card-title">Consejos para rendir más rápido</div>
     <ul class="tips-list">
@@ -468,6 +491,10 @@ body { background:var(--bg); }
       <input type="text" id="inputProveedor" placeholder="Ej: Sodimac, Easy, etc." list="listaProveedores" autocomplete="off">
       <datalist id="listaProveedores"></datalist>
     </div>
+    <div class="field">
+      <label>RUT del emisor (si aparece en el documento)</label>
+      <input type="text" id="inputRutEmisor" placeholder="Ej: 76123456-7" autocomplete="off">
+    </div>
     <div class="divider"></div>
     <div class="card-title" style="margin-bottom:10px;">Montos</div>
     <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
@@ -520,9 +547,13 @@ body { background:var(--bg); }
     <div class="card-title">Totales del lote</div>
     <div id="totalesLote"></div>
   </div>
+  <div class="card aviso-revision">
+    Al enviar, tus boletas quedan <strong>EN REVISIÓN</strong>. Enviar no significa que estén aprobadas: se pagan solo si Administración las valida con su respaldo.
+  </div>
+  <div id="errorEnvio" class="error-pantalla" style="display:none"></div>
   <div class="btn-row">
     <button class="btn btn-outline" onclick="irA('screenBoleta', 66)">+ Agregar más</button>
-    <button class="btn btn-accent" onclick="enviarLote()">📤 Enviar rendición</button>
+    <button class="btn btn-accent" onclick="enviarLote()" id="btnEnviar">📤 Enviar rendición</button>
   </div>
   <div class="mt-12">
     <button class="btn btn-outline" onclick="nuevaRendicion()">Nuevo lote distinto</button>
@@ -533,13 +564,14 @@ body { background:var(--bg); }
 <div class="screen" id="screenExito">
   <div class="success-screen">
     <div class="success-icon">✅</div>
-    <h2>¡Lote enviado!</h2>
-    <p id="exitoMsg">Tu rendición fue registrada correctamente.</p>
-    <div id="exitoIds" style="margin-bottom:24px;"></div>
-    <button class="btn btn-primary" onclick="nuevaRendicion()">Rendir otro lote</button>
-    <div class="mt-12">
-      <button class="btn btn-outline" onclick="verSheet()">Ver en Google Sheets</button>
+    <h2>Rendición recibida: en revisión</h2>
+    <p id="exitoMsg">Tu rendición fue recibida.</p>
+    <div id="exitoIds" style="margin-bottom:16px;"></div>
+    <div id="exitoBloqueadas" class="error-pantalla" style="display:none; text-align:left;"></div>
+    <div class="card aviso-revision" style="text-align:left;">
+      Recibir la rendición <strong>no significa que esté aprobada</strong>. Administración revisa cada documento y se paga solo lo que se valida con su respaldo. Te llegó un correo con el detalle.
     </div>
+    <button class="btn btn-primary" onclick="nuevaRendicion()">Rendir otro lote</button>
   </div>
 </div>
 
@@ -553,7 +585,7 @@ body { background:var(--bg); }
   <div id="lpdp-banner" role="dialog" aria-modal="true" aria-labelledby="lpdp-titulo">
     <div class="lpdp-caja">
       <h3 id="lpdp-titulo">🔒 Protección de datos personales</h3>
-      <p>Senercom Ltda. trata los datos personales que se ingresan en esta aplicación (su cuenta de correo de la empresa y las boletas o facturas que rinde, que pueden incluir su nombre o RUT) solo para revisar y reembolsar los gastos rendidos. Se guardan en Google Drive de la empresa con acceso restringido y no se comparten con terceros ajenos a esa finalidad, salvo obligación legal.</p>
+      <p>Senercom Ltda. trata los datos personales que se ingresan en esta aplicación (su RUT, el correo registrado en la empresa, al que se envía el código de acceso, y las boletas o facturas que rinde, que pueden incluir su nombre o RUT) solo para verificar su identidad, revisar y reembolsar los gastos rendidos. Se guardan en Google Drive con acceso restringido a Administración y no se comparten con terceros ajenos a esa finalidad, salvo obligación legal.</p>
       <p>Puede ejercer sus derechos de acceso, rectificación, supresión, oposición, portabilidad y bloqueo escribiendo a <strong>contacto@senercom.cl</strong>. El tratamiento se rige por la Ley N° 19.628, modificada por la Ley N° 21.719, y por la política DOC-SGC-016 de Senercom.</p>
       <label><input type="checkbox" id="lpdp-check" onchange="document.getElementById('lpdp-btn').disabled=!this.checked"> Entiendo y acepto el tratamiento de los datos conforme a lo informado</label>
       <button id="lpdp-btn" type="button" disabled onclick="aceptarLpdp()">Continuar</button>
@@ -563,7 +595,7 @@ body { background:var(--bg); }
 
   <script>
   // ── Protección de datos personales (aviso al primer uso en cada dispositivo) ──
-  const LPDP_KEY = 'senercom_lpdp_rendicion_v1';
+  const LPDP_KEY = 'senercom_lpdp_rendicion_v2';   // v2 (18-12-2026): RUT y correo personal
   function aceptarLpdp() { try { localStorage.setItem(LPDP_KEY, '1'); } catch (e) {} document.getElementById('lpdp-banner').style.display = 'none'; }
   function verificarLpdp() { try { if (!localStorage.getItem(LPDP_KEY)) document.getElementById('lpdp-banner').style.display = 'flex'; } catch (e) {} }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', verificarLpdp); else verificarLpdp();
@@ -571,12 +603,12 @@ body { background:var(--bg); }
 // ════════════════════════════════════════════════════════════
 // CONFIGURACIÓN
 // ════════════════════════════════════════════════════════════
+// Backend real «Rend boletas y facturas» (1dLOGn5f…), despliegue en uso.
 const BACKEND_URL  = 'https://script.google.com/macros/s/AKfycbzuLYY-8apEzrFyw_S2mAPGfnFJboXn-a6DxT1nLAEAVOE7G2W_9CsJezLWDBUAcp9xRw/exec';
-const SHEET_URL    = 'https://docs.google.com/spreadsheets/d/1bVZIy8HPkIkOv2MoR34bnO-wXKAa3Y5hF9DtnWorCo8/edit';
-const DRIVE_FOLDER = '1Ynr_uL7mgUz0940PMefgawGXk_z7CeFx';
-const CLIENT_ID    = '72369192874-rgv4vqjl243p39fv0dntkl5a4m13s8k6.apps.googleusercontent.com';
-let driveToken    = null;
-let usuarioGoogle = null;
+const SES_KEY      = 'senercom_rendicion_sesion';
+const MAX_MB       = 10;
+let sesion = null;          // { token, exp, usuario }
+let datosApp = null;        // límites y uso del mes
 
 // ════════════════════════════════════════════════════════════
 // ESTADO GLOBAL
@@ -604,6 +636,15 @@ function loading(show, msg = 'Procesando…') {
   document.getElementById('loadingOverlay').classList.toggle('show', show);
 }
 
+function mostrarError(idEl, msg) {
+  const el = document.getElementById(idEl);
+  if (!el) return;
+  el.textContent = msg || '';
+  el.style.display = msg ? 'block' : 'none';
+}
+
+function escH(s) { return String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
 const MIGAS_ = { screenLogin:'Rendiciones', screenInicio:'Rendiciones / Nueva rendición', screenLote:'Rendiciones / Gastos / Paso 1 de 3: tipo de gasto',
   screenBoleta:'Rendiciones / Gastos / Paso 2 de 3: documentos', screenResumen:'Rendiciones / Gastos / Paso 3 de 3: resumen', screenExito:'Rendiciones / Enviada' };
 function irA(screenId, progreso) {
@@ -624,128 +665,138 @@ function setIAStatus(tipo, msg) {
   el.style.display = 'flex';
   const spinnerHTML = tipo === 'loading' ? '<div class="spinner"></div>' : '';
   const iconos = { success: '✅', warning: '⚠️', error: '❌' };
-  el.innerHTML = `<div class="ia-status ${tipo}">${spinnerHTML}<span>${iconos[tipo] || ''}${msg}</span></div>`;
+  el.innerHTML = `<div class="ia-status ${tipo}">${spinnerHTML}<span>${iconos[tipo] || ''}${escH(msg)}</span></div>`;
 }
 
 // ════════════════════════════════════════════════════════════
 // LLAMADA AL BACKEND (Apps Script)
-// Se usa fetch SIN cookies (credentials:'omit'). Con JSONP el navegador mandaba las
-// cookies de Google y, si la persona tenía su cuenta abierta, Google redirigía la
-// llamada y fallaba («JSONP error»). Sin cookies el backend responde siempre; el acceso
-// lo controla el token de la sesión, que viaja como parámetro.
-// (Se conserva el nombre jsonpCall para no tocar el resto del código.)
+// Todo va por POST application/x-www-form-urlencoded (Lección 10b), sin cookies.
+// La sesión viaja en el cuerpo, nunca en la dirección. No se reintenta nada solo.
 // ════════════════════════════════════════════════════════════
-async function jsonpCall(url) {
+async function llamar(accion, datos = {}, msTimeout = 60000) {
   const ctrl = new AbortController();
-  const timeout = setTimeout(() => ctrl.abort(), 60000);
+  const timeout = setTimeout(() => ctrl.abort(), msTimeout);
+  const cuerpo = new URLSearchParams(Object.assign({ accion }, sesion ? { sesion: sesion.token } : {}, datos));
   let data;
   try {
-    const res = await fetch(url + (driveToken ? '&token=' + encodeURIComponent(driveToken) : ''),
-      { method: 'GET', credentials: 'omit', redirect: 'follow', signal: ctrl.signal });
+    const res = await fetch(BACKEND_URL, { method: 'POST', body: cuerpo, credentials: 'omit', redirect: 'follow', signal: ctrl.signal });
     if (!res.ok) throw new Error('El servidor respondió ' + res.status);
     data = await res.json();
   } catch (err) {
-    throw new Error(err && err.name === 'AbortError' ? 'Tiempo de espera agotado' : ('No se pudo conectar con el servidor: ' + (err && err.message ? err.message : err)));
+    throw new Error(err && err.name === 'AbortError' ? 'Tiempo de espera agotado. Revisa tu conexión.' : ('No se pudo conectar con el servidor: ' + (err && err.message ? err.message : err)));
   } finally {
     clearTimeout(timeout);
   }
-  // El backend responde 'ACCESO: …' si la sesión expiró o la cuenta no tiene acceso
+  // 'ACCESO: …' = la sesión venció o la persona ya no está habilitada
   if (data && typeof data.error === 'string' && data.error.indexOf('ACCESO:') === 0) {
-    toast('🔒 ' + data.error.replace('ACCESO:', '').trim(), 'error', 6000);
-    cerrarSesion();
+    olvidarSesion();
+    irA('screenLogin', 0);
+    mostrarError('errorLogin', data.error.replace('ACCESO:', '').trim());
+    throw new Error(data.error.replace('ACCESO:', '').trim());
   }
   return data;
 }
 
 // ════════════════════════════════════════════════════════════
-// LOGIN GOOGLE (GIS)
+// INGRESO: RUT (o correo @senercom.cl) + CÓDIGO AL CORREO
 // ════════════════════════════════════════════════════════════
-let tokenClient;
+function guardarSesion(s) { sesion = s; try { localStorage.setItem(SES_KEY, JSON.stringify(s)); } catch (e) {} }
+function olvidarSesion() { sesion = null; datosApp = null; try { localStorage.removeItem(SES_KEY); } catch (e) {} }
 
-function initGIS() {
-  tokenClient = google.accounts.oauth2.initTokenClient({
-    client_id: CLIENT_ID,
-    scope: 'https://www.googleapis.com/auth/drive.file openid email profile',
-    callback: async (resp) => {
-      if (!resp.access_token) return;
-      driveToken = resp.access_token;
-      try {
-        const r = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
-          headers: { Authorization: 'Bearer ' + driveToken }
-        });
-        const info = await r.json();
-        usuarioGoogle = { email: info.email, nombre: info.name, foto: info.picture };
-
-        // La lista de cuentas autorizadas vive en el backend (propiedad CORREOS_PERMITIDOS)
-        const acceso = await jsonpCall(BACKEND_URL + '?accion=verificarAcceso');
-        if (!acceso || !acceso.autorizado) {
-          toast('⛔ ' + ((acceso && acceso.motivo) || 'Tu cuenta no tiene acceso a esta aplicación.'), 'error', 6000);
-          cerrarSesion(); return;
-        }
-
-        document.getElementById('nombreUsuario').textContent = info.name;
-        document.getElementById('emailUsuario').textContent  = info.email;
-        const fotoEl = document.getElementById('fotoUsuario');
-        if (info.picture) { fotoEl.src = info.picture; fotoEl.style.display = 'block'; }
-
-        irA('screenInicio', 0);
-        cargarObrasYCategorias();
-        document.getElementById('inputFechaRendicion').value = new Date().toISOString().split('T')[0];
-      } catch(e) {
-        toast('Error al verificar acceso. Intenta de nuevo.', 'error');
-        console.error(e);
-      }
-    }
-  });
-}
-
-function loginGoogle() {
-  document.getElementById('btnLogin').disabled = true;
-  document.getElementById('btnLogin').textContent = 'Verificando…';
+async function pedirCodigo() {
+  const id = document.getElementById('inputId').value.trim();
+  mostrarError('errorLogin', '');
+  if (!id) { mostrarError('errorLogin', 'Escribe tu RUT.'); return; }
+  const b1 = document.getElementById('btnCodigo'), b2 = document.getElementById('btnReenviar');
+  b1.disabled = b2.disabled = true; b1.textContent = 'Enviando…';
   try {
-    tokenClient.requestAccessToken({ prompt: 'select_account' });
-  } catch(e) {
-    console.error('Login error:', e);
-    document.getElementById('btnLogin').disabled = false;
-    document.getElementById('btnLogin').textContent = 'Iniciar sesión con Google';
+    const r = await llamar('solicitarCodigo', { id });
+    if (!r.ok) throw new Error(r.error);
+    document.getElementById('destinoCodigo').textContent = r.destino;
+    document.getElementById('minCodigo').textContent = r.minutos;
+    document.getElementById('pasoId').style.display = 'none';
+    document.getElementById('pasoCodigo').style.display = 'block';
+    document.getElementById('inputCodigo').value = '';
+    document.getElementById('inputCodigo').focus();
+  } catch (e) {
+    mostrarError('errorLogin', e.message);
+  } finally {
+    b1.disabled = b2.disabled = false; b1.textContent = 'Enviarme un código';
   }
 }
 
-function cerrarSesion() {
-  driveToken = null; usuarioGoogle = null;
+function volverAId() {
+  document.getElementById('pasoCodigo').style.display = 'none';
+  document.getElementById('pasoId').style.display = 'block';
+  mostrarError('errorLogin', '');
+}
+
+async function entrarConCodigo() {
+  const id = document.getElementById('inputId').value.trim();
+  const codigo = document.getElementById('inputCodigo').value.replace(/\D/g, '');
+  mostrarError('errorLogin', '');
+  if (codigo.length !== 6) { mostrarError('errorLogin', 'El código tiene 6 dígitos.'); return; }
+  const b = document.getElementById('btnEntrar');
+  b.disabled = true; b.textContent = 'Verificando…';
+  try {
+    const r = await llamar('verificarCodigo', { id, codigo });
+    if (!r.ok) throw new Error(r.error);
+    guardarSesion({ token: r.sesion, exp: r.exp, usuario: r.usuario });
+    volverAId();
+    await entrarApp();
+  } catch (e) {
+    mostrarError('errorLogin', e.message);
+  } finally {
+    b.disabled = false; b.textContent = 'Entrar';
+  }
+}
+
+async function entrarApp() {
+  document.getElementById('nombreUsuario').textContent = sesion.usuario.nombre;
+  document.getElementById('emailUsuario').textContent  = sesion.usuario.correo + (sesion.usuario.empresa && sesion.usuario.empresa !== 'SENERCOM' ? ' · ' + sesion.usuario.empresa : '');
+  document.getElementById('inputFechaRendicion').value = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Punta_Arenas' });
+  irA('screenInicio', 0);
+  await cargarDatos();
+}
+
+async function salir() {
+  const b = document.getElementById('btnSalir'); b.disabled = true;
+  try { if (sesion) await llamar('cerrarSesion'); } catch (e) {}
+  olvidarSesion();
+  b.disabled = false;
   irA('screenLogin', 0);
-  document.getElementById('btnLogin').disabled = false;
-  document.getElementById('btnLogin').textContent = 'Iniciar sesión con Google';
+}
+
+// Al abrir: si hay una sesión guardada y no venció, se usa (el backend la vuelve a validar).
+async function retomarSesion() {
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(SES_KEY) || 'null'); } catch (e) {}
+  if (!s || !s.token || Date.now() > s.exp) { olvidarSesion(); return; }
+  sesion = s;
+  try { await entrarApp(); } catch (e) { /* llamar() ya volvió al ingreso si la sesión no sirve */ }
 }
 
 // ════════════════════════════════════════════════════════════
-// CARGAR DATOS DESDE BACKEND
+// CARGAR DATOS DESDE BACKEND (obras, categorías, proveedores, límites y uso)
 // ════════════════════════════════════════════════════════════
-async function cargarObrasYCategorias() {
-  try {
-    const [dObras, dCats, dProvs] = await Promise.all([
-      jsonpCall(BACKEND_URL + '?accion=getObras'),
-      jsonpCall(BACKEND_URL + '?accion=getCategorias'),
-      jsonpCall(BACKEND_URL + '?accion=getProveedores')
-    ]);
-    if (dObras.ok) {
-      const dl = document.getElementById('listaObras');
-      dl.innerHTML = '';
-      dObras.obras.forEach(o => { const opt = document.createElement('option'); opt.value = o; dl.appendChild(opt); });
-    }
-    if (dCats.ok) {
-      const dl = document.getElementById('listaCategorias');
-      dl.innerHTML = '';
-      dCats.categorias.forEach(c => { const opt = document.createElement('option'); opt.value = c; dl.appendChild(opt); });
-    }
-    if (dProvs?.ok) {
-      const dl = document.getElementById('listaProveedores');
-      if (dl) {
-        dl.innerHTML = '';
-        dProvs.proveedores.forEach(p => { const opt = document.createElement('option'); opt.value = p; dl.appendChild(opt); });
-      }
-    }
-  } catch(e) { console.log('Datos no cargados, modo manual'); }
+async function cargarDatos() {
+  const d = await llamar('getDatos');
+  if (!d.ok) { toast('No se pudieron cargar las obras: ' + d.error, 'error', 6000); return; }
+  datosApp = d;
+  const llenar = (idLista, valores) => {
+    const dl = document.getElementById(idLista); if (!dl) return;
+    dl.innerHTML = '';
+    (valores || []).forEach(v => { const opt = document.createElement('option'); opt.value = v; dl.appendChild(opt); });
+  };
+  llenar('listaObras', d.obras);
+  llenar('listaCategorias', d.categorias);
+  llenar('listaProveedores', d.proveedores);
+  const L = d.limites, u = d.uso;
+  const card = document.getElementById('cardUso');
+  card.innerHTML = `<strong>Tus topes</strong> (si los superas, la boleta no entra y se avisa a Administración):<br>
+    Hasta ${formatCLP(L.MAX_BOLETA)} por boleta · ${L.MAX_DIA} boletas al día · ${formatCLP(L.MAX_MES)} al mes · documentos de hasta ${L.DIAS_MAX_DOC} días.<br>
+    Este mes llevas ${formatCLP(u.montoMes)}; hoy, ${u.hoy} boleta(s).`;
+  card.style.display = 'block';
 }
 
 // ════════════════════════════════════════════════════════════
@@ -754,8 +805,8 @@ async function cargarObrasYCategorias() {
 function irAPaso1() {
   const fecha = document.getElementById('inputFechaRendicion').value;
   if (!fecha) { toast('Selecciona la fecha de rendición', 'error'); return; }
-  estado.usuario        = usuarioGoogle?.nombre || 'Usuario';
-  estado.emailUsuario   = usuarioGoogle?.email  || '';
+  estado.usuario        = sesion?.usuario?.nombre || 'Usuario';
+  estado.emailUsuario   = sesion?.usuario?.correo || '';
   estado.fechaRendicion = fecha;
   document.getElementById('headerStep').style.display = 'flex';
   document.getElementById('stepNum').textContent = '1';
@@ -797,6 +848,11 @@ function fotoSeleccionada(input) {
   if (!file) return;
 
   const esPDF = file.type === 'application/pdf';
+  if (esPDF && file.size > MAX_MB * 1024 * 1024) {
+    toast(`El PDF pesa ${(file.size / 1048576).toFixed(1)} MB; el máximo es ${MAX_MB} MB.`, 'error', 6000);
+    input.value = '';
+    return;
+  }
 
   if (esPDF) {
     // PDF: leer como base64 directamente
@@ -880,44 +936,27 @@ function fotoSeleccionada(input) {
   }
 }
 
-async function subirArchivoDrive() {
-  if (!driveToken) throw new Error('No hay sesión activa. Recarga e inicia sesión.');
-  const byteChars = atob(estado.fotoActual.base64);
-  const byteArr   = new Uint8Array(byteChars.length);
-  for (let i = 0; i < byteChars.length; i++) byteArr[i] = byteChars.charCodeAt(i);
-  const blob = new Blob([byteArr], { type: estado.fotoActual.mime });
-  const ext    = estado.fotoActual.esPDF ? '.pdf' : '.jpg';
-  const nombre = 'boleta_' + Date.now() + ext;
-  const metadata = JSON.stringify({ name: nombre, parents: [DRIVE_FOLDER] });
-  const form = new FormData();
-  form.append('metadata', new Blob([metadata], { type: 'application/json' }));
-  form.append('file', blob);
-  const resp = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', {
-    method: 'POST', headers: { Authorization: 'Bearer ' + driveToken }, body: form
-  });
-  const data = await resp.json();
-  if (!data.id) throw new Error('Error subiendo a Drive: ' + JSON.stringify(data));
-  return data.id;
-}
-
+// El archivo lo sube el backend (POST con base64): el usuario no necesita permiso en Drive.
+// Si ya se subió (se vuelve a pedir la lectura con IA), no se sube de nuevo.
 async function extraerConIA() {
   if (!estado.fotoActual) { toast('Primero selecciona un archivo', 'error'); return; }
+  if (estado.fotoActual.driveFileId) { toast('Este archivo ya se subió y se leyó. Revisa o corrige los datos a mano.', '', 5000); return; }
 
-  setIAStatus('loading', 'Subiendo archivo…');
+  setIAStatus('loading', 'Subiendo archivo y leyéndolo con IA…');
   document.getElementById('iaPreguntas').style.display = 'none';
   document.getElementById('formDatos').style.display   = 'none';
   document.getElementById('botonesFormulario').style.display = 'none';
   document.getElementById('btnExtraerIA').disabled = true;
 
   try {
-    const driveFileId = await subirArchivoDrive();
-    estado.fotoActual.driveFileId = driveFileId;
-
-    setIAStatus('loading', 'Analizando con IA…');
-
-    const url = BACKEND_URL + '?accion=extraerBoleta&fileId=' + encodeURIComponent(driveFileId);
-    const result = await jsonpCall(url);
-    if (!result.ok) throw new Error(result.error || 'Error en servidor');
+    const result = await llamar('subirYExtraer', { archivo: estado.fotoActual.base64, mime: estado.fotoActual.mime }, 120000);
+    if (!result.ok) {
+      // Sin archivo subido no se puede seguir: el error se muestra y se pide otro archivo.
+      setIAStatus('error', result.error || 'No se pudo subir el archivo.');
+      return;
+    }
+    estado.fotoActual.driveFileId = result.fileId;
+    if (!result.datos) throw new Error(result.errorIA || 'La IA no pudo leer el documento');
 
     const datosia = result.datos;
     estado.datosIAActual = datosia;
@@ -935,9 +974,13 @@ async function extraerConIA() {
     actualizarBtnVerLote();
 
   } catch(e) {
-    setIAStatus('error', 'No se pudo analizar el archivo. Ingresa los datos manualmente.');
-    document.getElementById('formDatos').style.display        = 'block';
-    document.getElementById('botonesFormulario').style.display = 'block';
+    if (estado.fotoActual && estado.fotoActual.driveFileId) {
+      setIAStatus('warning', 'El archivo quedó guardado, pero la IA no pudo leerlo (' + e.message + '). Ingresa los datos a mano.');
+      document.getElementById('formDatos').style.display        = 'block';
+      document.getElementById('botonesFormulario').style.display = 'block';
+    } else {
+      setIAStatus('error', 'No se pudo subir el archivo: ' + e.message);
+    }
     console.error(e);
   } finally {
     document.getElementById('btnExtraerIA').disabled = false;
@@ -948,6 +991,7 @@ function poblarFormulario(datos) {
   if (datos.nDocumento)     document.getElementById('inputNDoc').value      = datos.nDocumento;
   if (datos.fechaDocumento) document.getElementById('inputFechaDoc').value  = datos.fechaDocumento;
   if (datos.proveedor)      document.getElementById('inputProveedor').value = datos.proveedor;
+  if (datos.rutEmisor)      document.getElementById('inputRutEmisor').value = datos.rutEmisor;
   if (datos.subtotal)       document.getElementById('inputSubtotal').value  = datos.subtotal;
   if (datos.iva)            document.getElementById('inputIva').value       = datos.iva;
   if (datos.propina)        document.getElementById('inputPropina').value   = datos.propina;
@@ -983,8 +1027,11 @@ function calcularTotal() {
 function agregarBoleta() {
   const descripcion = document.getElementById('inputDescripcion').value.trim();
   const total       = parseInt(document.getElementById('inputTotal').value) || 0;
+  const fechaDoc    = document.getElementById('inputFechaDoc').value;
+  if (!estado.fotoActual || !estado.fotoActual.driveFileId) { toast('Falta el respaldo: adjunta la foto o PDF y espera que se suba', 'error', 5000); return; }
   if (!descripcion) { toast('Agrega una descripción del gasto', 'error'); return; }
-  if (total === 0)  { toast('El total no puede ser $0', 'error'); return; }
+  if (!fechaDoc)    { toast('Indica la fecha del documento', 'error'); return; }
+  if (total <= 0)   { toast('El total debe ser mayor que $0', 'error'); return; }
 
   const respuestasDudas = {};
   if (estado.datosIAActual?.dudas) {
@@ -999,6 +1046,7 @@ function agregarBoleta() {
     nDocumento:       document.getElementById('inputNDoc').value,
     fechaDocumento:   document.getElementById('inputFechaDoc').value,
     proveedor:        document.getElementById('inputProveedor').value,
+    rutEmisor:        document.getElementById('inputRutEmisor').value,
     descripcionGasto: descripcion,
     subtotal:         parseInt(document.getElementById('inputSubtotal').value) || 0,
     iva:              parseInt(document.getElementById('inputIva').value)      || 0,
@@ -1028,7 +1076,7 @@ function resetearFormularioBoleta() {
   document.getElementById('iaPreguntas').style.display  = 'none';
   document.getElementById('formDatos').style.display    = 'none';
   document.getElementById('botonesFormulario').style.display = 'none';
-  ['inputNDoc','inputFechaDoc','inputProveedor','inputDescripcion',
+  ['inputNDoc','inputFechaDoc','inputProveedor','inputRutEmisor','inputDescripcion',
    'inputSubtotal','inputIva','inputPropina','inputTotal'].forEach(id => {
     document.getElementById(id).value = '';
   });
@@ -1097,17 +1145,21 @@ function mostrarResumen() {
 }
 
 async function enviarLote() {
-  if (estado.lote.length === 0) { toast('No hay documentos en el lote', 'error'); return; }
+  const pendientes = estado.lote.filter(b => !b.resultado);
+  if (pendientes.length === 0) { toast('No hay documentos por enviar en el lote', 'error'); return; }
+  const btn = document.getElementById('btnEnviar');
+  btn.disabled = true;
+  mostrarError('errorEnvio', '');
   loading(true, 'Enviando lote…');
-  const ids = []; let errores = 0; const motivos = [];
+  const ids = [], bloqueadas = [], fallidas = [];
 
-  for (let i = 0; i < estado.lote.length; i++) {
-    const b = estado.lote[i];
-    loading(true, `Enviando ${i + 1} de ${estado.lote.length}…`);
+  // Una boleta a la vez y sin reintentos: si una falla por red, se avisa y no se vuelve a mandar sola.
+  for (let i = 0; i < pendientes.length; i++) {
+    const b = pendientes[i];
+    loading(true, `Enviando ${i + 1} de ${pendientes.length}…`);
+    const etiqueta = `${b.proveedor || 'Sin proveedor'} ${b.nDocumento ? 'N°' + b.nDocumento : ''} (${formatCLP(b.total)})`;
     try {
-      const params = new URLSearchParams({
-        accion:           'guardarBoleta',
-        usuario:          estado.usuario,
+      const data = await llamar('guardarBoleta', {
         fechaRendicion:   estado.fechaRendicion,
         tipo:             estado.modo,
         centroCosto:      estado.centroCosto,
@@ -1115,6 +1167,7 @@ async function enviarLote() {
         nDocumento:       b.nDocumento       || '',
         fechaDocumento:   b.fechaDocumento   || '',
         proveedor:        b.proveedor        || '',
+        rutEmisor:        b.rutEmisor        || '',
         descripcionGasto: b.descripcionGasto || '',
         subtotal:         b.subtotal         || 0,
         iva:              b.iva              || 0,
@@ -1124,22 +1177,47 @@ async function enviarLote() {
         datosConfirmados: b.datosConfirmados ? 'SI' : 'NO',
         driveFileId:      b.foto?.driveFileId || ''
       });
-      const data = await jsonpCall(BACKEND_URL + '?' + params.toString());
-      if (data.ok) ids.push(data.id); else { errores++; motivos.push(data.error || 'error desconocido'); }
-    } catch(e) { errores++; motivos.push(e.message); console.error(e); }
+      if (data.ok) { b.resultado = data.id; ids.push(data.id); }
+      else if (data.bloqueada) { b.resultado = 'BLOQUEADA'; bloqueadas.push(etiqueta + ': ' + data.error); }
+      else { fallidas.push(etiqueta + ': ' + (data.error || 'error desconocido')); }
+    } catch (e) {
+      fallidas.push(etiqueta + ': ' + e.message);
+      console.error(e);
+      if (!sesion) break;   // la sesión venció: llamar() ya volvió a la pantalla de ingreso
+    }
   }
 
-  loading(false);
-  if (errores === 0) {
-    document.getElementById('exitoMsg').textContent =
-      `${ids.length} documento(s) registrado(s) correctamente para "${estado.centroCosto}".`;
-    document.getElementById('exitoIds').innerHTML =
-      ids.map(id => `<span class="badge badge-navy" style="margin:2px;">${id}</span>`).join('');
-    irA('screenExito', 100);
-  } else {
-    toast(`Se enviaron ${ids.length} docs. ${errores} fallaron: ${[...new Set(motivos)].join(' / ')}`,
-      errores === estado.lote.length ? 'error' : 'warning', 9000);
+  if (ids.length) {
+    loading(true, 'Enviando confirmación a tu correo…');
+    try { await llamar('confirmarLote', { ids: ids.join(','), bloqueadas: bloqueadas.join('\n') }); } catch (e) { console.error(e); }
   }
+  loading(false);
+  btn.disabled = false;
+
+  if (fallidas.length) {
+    mostrarError('errorEnvio',
+      (ids.length ? `Se recibieron ${ids.length} documento(s): ${ids.join(', ')}.\n` : '') +
+      (bloqueadas.length ? `No entraron (se avisó a Administración):\n• ${bloqueadas.join('\n• ')}\n` : '') +
+      `No se pudieron enviar:\n• ${fallidas.join('\n• ')}\n\nRevisa tu conexión y presiona «Enviar rendición» otra vez: solo se mandan las que faltan.`);
+    if (sesion) irA('screenResumen', 100);
+    return;
+  }
+  const pantallaExito = document.getElementById('screenExito');
+  pantallaExito.querySelector('.success-icon').textContent = ids.length ? '✅' : '⛔';
+  pantallaExito.querySelector('h2').textContent = ids.length
+    ? (bloqueadas.length ? 'Rendición recibida en parte: en revisión' : 'Rendición recibida: en revisión')
+    : 'No entró ningún documento';
+  pantallaExito.querySelector('.aviso-revision').style.display = ids.length ? 'block' : 'none';
+  document.getElementById('exitoMsg').textContent = ids.length
+    ? `${ids.length} documento(s) recibido(s) para "${estado.centroCosto}". Quedan EN REVISIÓN.`
+    : 'Ningún documento entró a revisión.';
+  document.getElementById('exitoIds').innerHTML =
+    ids.map(id => `<span class="badge badge-navy" style="margin:2px;">${escH(id)}</span>`).join('');
+  const eb = document.getElementById('exitoBloqueadas');
+  eb.textContent = bloqueadas.length ? 'No entraron (se avisó a Administración):\n• ' + bloqueadas.join('\n• ') : '';
+  eb.style.display = bloqueadas.length ? 'block' : 'none';
+  irA('screenExito', 100);
+  if (sesion) cargarDatos().catch(() => {});
 }
 
 // ════════════════════════════════════════════════════════════
@@ -1156,8 +1234,6 @@ function nuevaRendicion() {
   document.getElementById('stepNum').textContent = '1';
 }
 
-function verSheet() { window.open(SHEET_URL, '_blank'); }
-
 // Interceptar cambio a resumen
 const _irA = irA;
 window.irA = function(screenId, progreso) {
@@ -1169,7 +1245,9 @@ window.irA = function(screenId, progreso) {
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
+
+// Al abrir la página: retomar la sesión guardada (12 h) si sigue vigente.
+retomarSesion();
 </script>
-<script src="https://accounts.google.com/gsi/client" async defer onload="initGIS()"></script>
 </body>
 </html>
